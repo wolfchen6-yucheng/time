@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <!-- 關鍵：讓網頁適應手機寬度 -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>加工時效計算助手</title>
+    <style>
+        :root {
+            --primary-color: #2e7d32; /* 農業深綠色 */
+            --accent-color: #f57c00;  /* 強調橘色 */
+            --bg-color: #f0f2f5;
+        }
+
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; 
+            background-color: var(--bg-color);
+            margin: 0;
+            padding: 15px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .card {
+            background: white;
+            width: 100%;
+            max-width: 450px;
+            border-radius: 15px;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+
+        .header {
+            background-color: var(--primary-color);
+            color: white;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .header h2 { margin: 0; font-size: 1.2rem; letter-spacing: 1px; }
+
+        .content { padding: 20px; }
+
+        .field { margin-bottom: 18px; }
+
+        label { 
+            display: block; 
+            margin-bottom: 8px; 
+            font-weight: 600; 
+            color: #444;
+            font-size: 0.95rem;
+        }
+
+        /* 加大輸入框與選單，方便手機觸控 */
+        input, select {
+            width: 100%;
+            height: 50px; 
+            padding: 0 12px;
+            font-size: 16px; /* 至少16px防止iOS自動放大 */
+            border: 1.5px solid #ddd;
+            border-radius: 10px;
+            box-sizing: border-box;
+            background-color: #fafafa;
+        }
+
+        input:focus, select:focus {
+            border-color: var(--primary-color);
+            outline: none;
+            background-color: #fff;
+        }
+
+        button {
+            width: 100%;
+            height: 55px;
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 18px;
+            font-weight: bold;
+            margin-top: 10px;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+
+        button:active { background-color: #1b5e20; }
+
+        .result-area {
+            margin-top: 20px;
+            padding: 20px;
+            background-color: #e8f5e9;
+            border-radius: 12px;
+            text-align: center;
+            display: none; /* 預設隱藏 */
+            border: 1px dashed var(--primary-color);
+        }
+
+        .time-value {
+            display: block;
+            font-size: 1.8rem;
+            color: var(--accent-color);
+            font-weight: 800;
+            margin: 10px 0;
+        }
+
+        .footer-note {
+            font-size: 0.8rem;
+            color: #777;
+            margin-top: 15px;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <div class="header">
+        <h2>農產品理貨時間預估</h2>
+    </div>
+    
+    <div class="content">
+        <div class="field">
+            <label>選擇加工品項：</label>
+            <select id="itemSelect">
+                <option value="">請點擊選擇...</option>
+                <!-- 數據將由 JS 動態載入 -->
+            </select>
+        </div>
+
+        <div class="field">
+            <label>作業人數 (4-6人)：</label>
+            <input type="number" id="people" inputmode="numeric" min="4" max="6" value="4">
+        </div>
+
+        <div class="field">
+            <label>總重量 (KG)：</label>
+            <input type="number" id="kg" inputmode="decimal" placeholder="請輸入公斤數">
+        </div>
+
+        <button onclick="calculate()">立即計算</button>
+
+        <div class="result-area" id="resultArea">
+            <span style="color: #555;">預估完成需要：</span>
+            <span class="time-value" id="timeOutput"></span>
+            <span id="efficiencyNote" style="font-size: 0.85rem; color: #666;"></span>
+        </div>
+
+        <p class="footer-note">※ 依據各線效能平均時效數據計算 [1-4]</p>
+    </div>
+</div>
+
+<script>
+// 依據來源檔案分類整理數據 [1-4]
+const produceData = {
+        "結球": {
+        "結球(平均)": 42.86, "山東大白菜": 27.97, "高麗菜(結球)": 44.17, "黃金包心白菜": 29.46,
+    },
+    "葉菜類": {
+        "葉菜(平均)": 20.31, "A菜": 33.72, "小松菜": 17.77, "小芥菜": 12.47, "山菠菜": 19.88,
+        "日本茼蒿": 10.98, "奶油白菜": 29.23, "白莧菜": 16.16, "地瓜葉": 18.27, "西洋芹菜": 30.02,
+        "空心菜": 19.28, "芫荽": 6.24, "青江菜": 18.66, "青松菜": 25.42, "高麗菜(葉菜)": 48.52,
+        "荷葉白菜": 18.10, "結球萵苣": 34.88, "菠菜": 9.21, "黑葉白菜": 19.30, "福山萵苣": 20.14
+    },
+    "根莖類": {
+        "根莖(平均)": 43.77, "山藥": 24.28, "白蘿蔔": 81.35, "地瓜": 40.47, "豆薯": 65.99,
+        "紅蘿蔔": 41.14, "栗子地瓜(根莖)": 43.64, "粉薑": 39.51, "茭白筍": 64.31, "馬鈴薯(根莖)": 40.78,
+        "甜根菜": 73.89, "結頭菜": 105.56, "嫩薑": 48.47, "綠竹筍(上)": 51.93, "綠竹筍(中)": 29.32,
+        "蓮藕": 34.67, "薑": 32.74
+    },
+    "瓜果類": {
+        "瓜果(平均)": 46.54, "大黃瓜": 191.37, "小黃瓜": 55.49, "冬瓜": 59.01,
+        "玉米筍": 32.09, "有機玉米筍(盒)": 1.48, "佛手瓜": 105.89, "芭樂(瓜果)": 38.13, "花椰菜": 42.58,
+        "長豆": 21.08, "青花菜": 59.14, "青花菜筍": 31.92, "青椒": 35.94, "青辣椒": 13.67,
+        "南瓜": 90.81, "皇帝豆": 30.00, "皇帝豆(帶殼)": 45.58, "紅鬚玉米筍": 30.92, "苦瓜": 92.78,
+        "茄子": 39.23, "茄子(短茄)": 34.44, "栗子地瓜(瓜果)": 70.01, "栗子南瓜": 44.81, "粉豆": 26.59,
+        "彩椒": 42.80, "敏豆": 20.90, "瓠瓜": 162.96, "甜豌豆": 38.00,
+        "絲瓜": 108.99, "黃玉米": 44.49, "黃秋葵": 37.41, "櫛瓜": 52.99,
+        "糯玉米": 50.15, "糯米椒": 29.71
+    },
+    "水果類": {
+        "水果(平均)": 68.08, "小蕃茄": 47.15, "木瓜": 115.59, "水晶芭樂": 47.01, "火龍果紅肉": 80.94,
+        "牛番茄": 45.83, "牛蕃茄": 72.87, "印度棗": 35.90, "百香果": 37.53, "芭樂": 48.55,
+        "金鑽鳳梨": 108.28, "南瓜": 124.67, "香丁": 56.04, "香蕉": 51.55, "桶柑": 56.27,
+        "萊姆": 48.87, "黑柿蕃茄": 64.41, "新興梨": 51.27, "酪梨": 144.58, "鳳梨": 112.07,
+        "鳳梨釋迦": 52.45, "檸檬": 55.81, "酪梨(瓜果)": 89.90, 
+    },
+    "截切作業": {
+        "截切(平均)": 41.17, "小松菜(截)": 39.52, "小芥菜(截)": 47.67, "山東大白菜(截)": 34.53,
+        "奶油白菜(截)": 33.64, "空心菜(截)": 28.62, "青江菜(截)": 28.16, "青松菜(截)": 55.40,
+        "青油菜(截)": 49.78, "茄子(短茄-截)": 36.88, "高麗菜(截)": 43.44, "荷葉白菜(截)": 39.91,
+        "菠菜(截)": 47.99, "黑葉白菜(截)": 34.86
+    }
+
+};
+
+const select = document.getElementById('itemSelect');
+for (let cat in produceData) {
+    let group = document.createElement('optgroup');
+    group.label = cat;
+    for (let item in produceData[cat]) {
+        let opt = document.createElement('option');
+        opt.value = produceData[cat][item];
+        opt.textContent = item;
+        group.appendChild(opt);
+    }
+    select.appendChild(group);
+}
+
+function calculate() {
+    const eff = parseFloat(select.value);
+    const p = parseInt(document.getElementById('people').value);
+    const kg = parseFloat(document.getElementById('kg').value);
+
+    if (!eff || !kg) { alert("請填寫完整資訊"); return; }
+    if (p < 4 || p > 6) { alert("人數建議設定為 4-6 人"); }
+
+    const totalMinutes = Math.round((kg / p / eff) * 60);
+    let displayTime = "";
+
+    if (totalMinutes < 60) {
+        displayTime = totalMinutes + " 分鐘";
+    } else {
+        displayTime = Math.floor(totalMinutes / 60) + " 小時 " + (totalMinutes % 60) + " 分鐘";
+    }
+
+    document.getElementById('resultArea').style.display = 'block';
+    document.getElementById('timeOutput').innerText = displayTime;
+    document.getElementById('efficiencyNote').innerText = `(參考效率：${eff} KG/人/時)`;
+}
+</script>
+
+</body>
+</html>
